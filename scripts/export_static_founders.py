@@ -58,7 +58,8 @@ FIELDS = {
     "gender",
     "migrant",
     "is_stealth",
-    "linkedin_follower_count",
+    "linkedin_company_follower_count",
+    "linkedin_personal_follower_count",
     "founder_persona",
 }
 
@@ -166,7 +167,7 @@ def duration_months(value):
 
 
 def add_cohort_signals(profile):
-    followers = profile.get("linkedin_follower_count")
+    followers = profile.get("linkedin_personal_follower_count")
     tenure = duration_months(profile.get("time_in_current_role"))
     ai_founder = bool(
         profile.get("is_current_founder") and profile.get("ai_in_curr_startup")
@@ -227,9 +228,10 @@ def normalize(field, value):
         return parse_bool(value)
     if field in LIST_FIELDS:
         return parse_list(value)
-    if field == "linkedin_follower_count":
+    if field in {"linkedin_company_follower_count", "linkedin_personal_follower_count"}:
         try:
-            return int(float(value))
+            count = int(float(value))
+            return count if count >= 0 else None
         except (TypeError, ValueError):
             return None
     return str(value).strip()
@@ -237,6 +239,10 @@ def normalize(field, value):
 
 def main():
     frame = pd.read_excel(SOURCE).rename(columns=COLUMN_MAP)
+    if "linkedin_company_follower_count" not in frame.columns:
+        frame = frame.rename(
+            columns={"linkedin_follower_count": "linkedin_company_follower_count"}
+        )
     profiles = []
     for _, row in frame.iterrows():
         profile = {

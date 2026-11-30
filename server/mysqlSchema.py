@@ -206,6 +206,7 @@ class FounderProfileDB:
                 cursor.close()
 
                 for founder in results:
+                    founder['linkedin_company_follower_count'] = founder.pop('linkedin_follower_count', None)
                     if founder.get('all_founded_companies') and isinstance(founder['all_founded_companies'], str):
                         founder['all_founded_companies'] = json.loads(founder['all_founded_companies'])
 
@@ -238,6 +239,8 @@ class FounderProfileDB:
                 founder = cursor.fetchone()
                 cursor.close()
 
+                if founder:
+                    founder['linkedin_company_follower_count'] = founder.pop('linkedin_follower_count', None)
                 if founder and founder['tags']:
                     founder['tags'] = json.loads(founder['tags'])
 
@@ -337,6 +340,7 @@ class FounderProfileDB:
 
                 # Parse JSON fields
                 for founder in results:
+                    founder['linkedin_company_follower_count'] = founder.pop('linkedin_follower_count', None)
                     if founder.get('tags') and isinstance(founder['tags'], str):
                         founder['tags'] = json.loads(founder['tags'])
 

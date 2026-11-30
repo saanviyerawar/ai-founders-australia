@@ -1,3 +1,5 @@
+import { degreeTags } from '../../utils/degreeTags'
+
 export default function HighestDegree({ value, onChange }) {
     return (
         <select 
@@ -7,9 +9,9 @@ export default function HighestDegree({ value, onChange }) {
             onChange={(e) => onChange(e.target.value)}
         >
             <option value="">All</option>
-            <option value="Bachelor">Bachelor</option>
-            <option value="Masters">Masters</option>
-            <option value="PhD">PhD</option>
+            {degreeTags.map((degree) => (
+                <option key={degree} value={degree}>{degree}</option>
+            ))}
         </select>
     )
 }

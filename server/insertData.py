@@ -60,7 +60,7 @@ for founder in founders:
             gender=founder.get('gender'),
             migrant=founder.get('migrant', False),
             is_stealth=parse_bool(founder.get('is_stealth', False)),
-            linkedin_follower_count=founder.get('linkedin_follower_count'),
+            linkedin_follower_count=founder.get('linkedin_company_follower_count', founder.get('linkedin_follower_count')),
             founder_persona=founder.get('founder_persona')
         )
     except Exception as e:

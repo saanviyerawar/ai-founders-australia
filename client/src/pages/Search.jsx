@@ -10,10 +10,12 @@ import Pagination from '../components/Pagination';
 import HighestDegree from '../components/HighestEducation';
 import {
     discoverFounders,
+    getSearchCapabilities,
     scrapeFounder,
     searchFounders,
     supportsLiveCollection,
 } from '../services/founders';
+import { replaceDegreeTag } from '../../utils/degreeTags';
 import { 
     initTooltips,
     initPopovers,
@@ -27,6 +29,10 @@ export default function Search() {
     const [founders, setFounders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [capabilities, setCapabilities] = useState(null);
+    const [capabilitiesError, setCapabilitiesError] = useState(null);
+    const [collectionRevision, setCollectionRevision] = useState(0);
+    const supportsFilter = (filter) => capabilities?.supported_filters.includes(filter) || false;
     const [nameFilter, setNameFilter] = useState('');
     const [cityFilter, setCityFilter] = useState('');
     const [startupFilter, setStartupFilter] = useState('');
@@ -94,6 +100,7 @@ export default function Search() {
             ]);
             setProfileUrl('');
             setCurrentPage(1);
+            setCollectionRevision((revision) => revision + 1);
         } catch (error) {
             setScrapeError(error.message);
         } finally {
@@ -110,6 +117,7 @@ export default function Search() {
             const data = await discoverFounders(discoveryQuery, 3);
             setFounders(data.profiles);
             setCurrentPage(1);
+            setCollectionRevision((revision) => revision + 1);
             setDiscoveryMessage(
                 data.added > 0
                     ? `Added ${data.added} new founder profile${data.added === 1 ? '' : 's'}.`
@@ -123,23 +131,36 @@ export default function Search() {
     };
 
     useEffect(() => {
-        if (highestDegreeFilter) {
-            setTagsFilter((prevTags) => {
-                const degreeTags = ['Bachelors', 'Masters', 'PhD'];
-                const filteredTags = prevTags.filter(tag => !degreeTags.includes(tag));
-
-                return [...filteredTags, highestDegreeFilter];
-            });
-        } else {
-            setTagsFilter((prevTags) => prevTags.filter(tag => !['Bachelor', 'Masters', 'PhD'].includes(tag)));
-        }
+        setTagsFilter((prevTags) => replaceDegreeTag(prevTags, highestDegreeFilter));
     }, [highestDegreeFilter]);
 
     useEffect(() => {
+        let active = true;
+        setCapabilities(null);
+        setCapabilitiesError(null);
+        getSearchCapabilities()
+            .then((data) => {
+                if (!active) return;
+                setCapabilities(data);
+                if (!data.supported_filters.includes('tags')) setTagsFilter([]);
+                if (!data.supported_filters.includes('degree')) setHighestDegreeFilter('');
+            })
+            .catch((error) => {
+                if (!active) return;
+                console.error('Error fetching filter capabilities:', error);
+                setCapabilitiesError(error.message);
+                setLoading(false);
+            });
+        return () => { active = false; };
+    }, [collectionRevision]);
+
+    useEffect(() => {
+        if (!capabilities) return;
+        let active = true;
         setLoading(true);
         setError(null);
 
-        searchFounders({
+        const filters = {
             name: nameFilter,
             city: cityFilter,
             startup: startupFilter,
@@ -147,19 +168,25 @@ export default function Search() {
             migrant: migrantFilter,
             curr_startup_industry: industryFilter,
             curr_startup_funding_stage: fundingFilter,
-            tags: tagsFilter,
-        })
+            tags: supportsFilter('tags') ? tagsFilter : [],
+        };
+        searchFounders(Object.fromEntries(
+            Object.entries(filters).filter(([key]) => key === 'tags' || supportsFilter(key))
+        ))
             .then((data) => {
+            if (!active) return;
             setFounders(data);
             setCurrentPage(1);
             setLoading(false);
             })
             .catch((error) => {
+            if (!active) return;
             console.error('Error fetching data:', error);
             setError(error);
             setLoading(false);
         });
-    }, [nameFilter, cityFilter, startupFilter, genderFilter, migrantFilter, tagsFilter, industryFilter, fundingFilter]);
+        return () => { active = false; };
+    }, [capabilities, nameFilter, cityFilter, startupFilter, genderFilter, migrantFilter, tagsFilter, industryFilter, fundingFilter]);
 
     useEffect(() => {
     if (!loading && founders.length > 0) {
@@ -190,68 +217,85 @@ export default function Search() {
                                 <h5 className="card-title mb-0">Filters</h5>
                             </div>
                             <div className="card-body">
+                                {capabilitiesError && (
+                                    <div className="alert alert-danger" role="alert">
+                                        Unable to load available filters: {capabilitiesError}
+                                    </div>
+                                )}
+                                {capabilities?.mode === 'scraped' && (
+                                    <p className="small text-muted">
+                                        Filters without structured data are disabled. Raw experience and education
+                                        remain available on each profile; no demographic or startup details are inferred.
+                                    </p>
+                                )}
                                 <form id="search-form" onSubmit={(e) => e.preventDefault()}>
 
                                     <h6 className="mb-3">Founder Discovery</h6>
 
-                                    <div className="mb-3">
+                                    <fieldset className="mb-3" disabled={!supportsFilter('tags')}>
                                         <label className="form-label">Cohorts and Signals</label>
                                         <TagsDropdown
                                             value={tagsFilter}
                                             onChange={setTagsFilter}
                                         />
-                                    </div>
+                                    </fieldset>
 
-                                    <div className="mb-3">
+                                    <fieldset className="mb-3" disabled={!supportsFilter('city')}>
                                         <label htmlFor="search-city" className="form-label">City</label>
                                         <input type='text' className="form-control" id="search-city" placeholder="Enter city" value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
                                         </input>
-                                    </div>
+                                    </fieldset>
 
-                                    <IndustryTagsDropdown
-                                        value={industryFilter}
-                                        onChange={setIndustryFilter}
-                                    />
+                                    <fieldset disabled={!supportsFilter('curr_startup_industry')}>
+                                        <IndustryTagsDropdown
+                                            value={industryFilter}
+                                            onChange={setIndustryFilter}
+                                        />
+                                    </fieldset>
 
-                                    <div className="mb-3">
+                                    <fieldset className="mb-3" disabled={!supportsFilter('startup')}>
                                         <label htmlFor="search-startup" className="form-label">Startup Name</label>
                                         <input type="text" className="form-control" id="search-startup" placeholder="Enter startup name" value={startupFilter} onChange={(e) => setStartupFilter(e.target.value)}/>
-                                    </div>
+                                    </fieldset>
 
-                                    <FundingTagsDropdown
-                                        value={fundingFilter}
-                                        onChange={setFundingFilter}
-                                    />
+                                    <fieldset disabled={!supportsFilter('curr_startup_funding_stage')}>
+                                        <FundingTagsDropdown
+                                            value={fundingFilter}
+                                            onChange={setFundingFilter}
+                                        />
+                                    </fieldset>
 
                                     <hr/>
 
                                     <h6 className="mb-3">Founder Details</h6>
 
-                                    <div className="mb-3">
+                                    <fieldset className="mb-3" disabled={!supportsFilter('name')}>
                                         <label htmlFor="search-name" className="form-label">Name</label>
                                         <input type="text" className="form-control" id="search-name" placeholder="Enter name" value={nameFilter} onChange={(e) => setNameFilter(e.target.value)}/>
-                                    </div>
+                                    </fieldset>
 
-                                    <GenderDropdown
-                                        value={genderFilter}
-                                        onChange={setGenderFilter}
-                                    />
+                                    <fieldset disabled={!supportsFilter('gender')}>
+                                        <GenderDropdown
+                                            value={genderFilter}
+                                            onChange={setGenderFilter}
+                                        />
+                                    </fieldset>
                                 
-                                    <div className="mb-3">
+                                    <fieldset className="mb-3" disabled={!supportsFilter('migrant')}>
                                         <label htmlFor="search-migrant" className="form-label">Migrant Status</label>
                                         <MigrantDropdown 
                                             value={migrantFilter}
                                             onChange={setMigrantFilter}    
                                         />
-                                    </div>
+                                    </fieldset>
 
-                                    <div className="mb-3">
+                                    <fieldset className="mb-3" disabled={!supportsFilter('degree')}>
                                         <label htmlFor="search-degree" className="form-label">Highest Level Degree</label>
                                         <HighestDegree
                                             value={highestDegreeFilter}
                                             onChange={setHighestDegreeFilter}
                                         />
-                                    </div>
+                                    </fieldset>
                                     
                                     <div className="d-grid">
                                         <button type="submit" className="btn btn-primary">Apply Filters</button>

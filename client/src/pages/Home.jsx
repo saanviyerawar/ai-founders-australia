@@ -62,7 +62,7 @@ export default function Home() {
                         <div className="card category-card mb-4">
                             <div className="card-body">
                                 <h3 className="h5">Strict Hidden</h3>
-                                <p className="small">Under 1,000 followers, within two years of the current AI or technical founder role</p>
+                                <p className="small">Under 1,000 verified personal LinkedIn followers, within two years of the current AI or technical founder role</p>
                                 <Link to="/search?tag=Strict%20Hidden" className="stretched-link" aria-label="Search strict hidden founders" />
                             </div>
                         </div>
@@ -71,7 +71,7 @@ export default function Home() {
                         <div className="card category-card mb-4">
                             <div className="card-body">
                                 <h3 className="h5">Emerging Founders</h3>
-                                <p className="small">Under 5,000 followers and within four years of the current founder role</p>
+                                <p className="small">Under 5,000 verified personal LinkedIn followers and within four years of the current founder role</p>
                                 <Link to="/search?tag=Emerging%20Founder" className="stretched-link" aria-label="Search emerging founders" />
                             </div>
                         </div>

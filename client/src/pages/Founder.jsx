@@ -132,6 +132,13 @@ export default function FounderProfile() {
                     </div>
                     )}
 
+                    {hasValue(founderData.linkedin_personal_follower_count) && (
+                    <div className="mb-3">
+                        <h6 className="text-uppercase text-muted small">Personal LinkedIn Followers</h6>
+                        <p className="mb-0">{founderData.linkedin_personal_follower_count}</p>
+                    </div>
+                    )}
+
                     {/* Founder Persona */}
                     {hasValue(founderData.founder_persona) && (
                     <div className="mb-3">
@@ -166,10 +173,10 @@ export default function FounderProfile() {
                                 </a>
                             </div>
                         )}
-                        {hasValue(founderData.linkedin_follower_count) && (
+                        {hasValue(founderData.linkedin_company_follower_count) && (
                             <div className="d-block small text-truncate">
-                                <span className="text-muted">Follower Count: </span>
-                                {founderData.linkedin_follower_count}
+                                <span className="text-muted">Company LinkedIn Followers: </span>
+                                {founderData.linkedin_company_follower_count}
                             </div>
                         )}
                         </p>

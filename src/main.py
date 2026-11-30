@@ -39,6 +39,10 @@ def merge_previous_results(df, columns_to_merge):
     """
     if os.path.exists("data/linkedin_processed.xlsx"):
         df_processed = pd.read_excel("data/linkedin_processed.xlsx")
+        if "linkedin_company_follower_count" not in df_processed.columns:
+            df_processed = df_processed.rename(
+                columns={"linkedin_follower_count": "linkedin_company_follower_count"}
+            )
         # Only keep columns that exist in df_processed
         cols = ["name"] + [col for col in columns_to_merge if col in df_processed.columns]
         df = df.merge(df_processed[cols], on="name", how="left")
@@ -259,7 +263,7 @@ cols_to_skip_all = [
         "condition": lambda row: row.get("is_founder") is True and row.get("is_stealth_mode") is False,
     },
     {
-        "col": "linkedin_follower_count",
+        "col": "linkedin_company_follower_count",
         "func": get_linkedin_company_followers_from_url,
         "args": [Col("startup_url")],
         "condition": lambda row: row.get("is_founder") is True and row.get("is_stealth_mode") is False,
@@ -322,6 +326,10 @@ cols_to_skip_all = [
 # Load processed names if file exists
 if os.path.exists("data/linkedin_processed.xlsx"):
     df_processed = pd.read_excel("data/linkedin_processed.xlsx")
+    if "linkedin_company_follower_count" not in df_processed.columns:
+        df_processed = df_processed.rename(
+            columns={"linkedin_follower_count": "linkedin_company_follower_count"}
+        )
     processed_names = set(df_processed["name"].astype(str))
     # Only keep rows in df that are not already processed
     df_new = df[~df["name"].astype(str).isin(processed_names)].copy()

@@ -97,7 +97,10 @@ def convert_csv_to_json(csv_path, json_path):
             add_if_value("gender", row.get("gender"))
             add_if_value("migrant", fix_bool_string(row.get("is_migrant")))
             add_if_value("is_stealth", fix_bool_string(row.get("is_stealth_mode", "False")))
-            add_if_value("linkedin_follower_count", safe_int(row.get("linkedin_follower_count")))
+            add_if_value("linkedin_company_follower_count", safe_int(
+                row.get("linkedin_company_follower_count", row.get("linkedin_follower_count"))
+            ))
+            add_if_value("linkedin_personal_follower_count", safe_int(row.get("linkedin_personal_follower_count")))
             add_if_value("founder_persona", row.get("founder_persona"))
             founders.append(founder)
 

@@ -1,8 +1,10 @@
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import threading
+from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -16,6 +18,18 @@ CLIENT_DIST = REPO_DIR / "client" / "dist"
 DEFAULT_SCRAPER_OUTPUT = REPO_DIR / "linkedin-scraper" / "output"
 SCRAPER_PATH = REPO_DIR / "linkedin-scraper" / "main.py"
 scrape_lock = threading.Lock()
+SEARCH_FILTER_FIELDS = {
+    "name": "name",
+    "city": "city",
+    "startup": "current_company",
+    "gender": "gender",
+    "migrant": "migrant",
+    "founder_persona": "founder_persona",
+    "curr_startup_industry": "curr_startup_industry",
+    "curr_startup_funding_stage": "curr_startup_funding_stage",
+    "tags": "tags",
+}
+DEGREE_TAGS = {"Bachelor", "Masters", "PhD"}
 
 load_dotenv(REPO_DIR / ".env")
 load_dotenv(SERVER_DIR / ".env", override=True)
@@ -28,6 +42,29 @@ def text_contains(value, expected):
 class ScrapedProfileRepository:
     def __init__(self, output_dir):
         self.output_dir = Path(output_dir)
+
+    def _profile_ids(self, keys):
+        if not keys:
+            return {}
+        with closing(sqlite3.connect(self.output_dir / ".profile_ids.sqlite3")) as db:
+            with db:
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS profile_ids "
+                    "(id INTEGER PRIMARY KEY AUTOINCREMENT, profile_key TEXT UNIQUE NOT NULL)"
+                )
+                for key in keys:
+                    db.execute(
+                        "INSERT INTO profile_ids (profile_key) "
+                        "SELECT ? WHERE NOT EXISTS "
+                        "(SELECT 1 FROM profile_ids WHERE profile_key = ?)",
+                        (key, key),
+                    )
+                return {
+                    key: profile_id
+                    for profile_id, key in db.execute(
+                        "SELECT id, profile_key FROM profile_ids"
+                    )
+                }
 
     def _profiles(self):
         latest = {}
@@ -42,18 +79,19 @@ class ScrapedProfileRepository:
             ):
                 continue
 
-            key = profile.get("source_url") or profile.get("linkedin_url") or path.stem
+            source_url = profile.get("source_url") or profile.get("linkedin_url")
+            key = normalize_profile_url(source_url) or source_url or path.stem
             current = latest.get(key)
             if current is None or path.stat().st_mtime > current[0]:
                 latest[key] = (path.stat().st_mtime, profile)
 
         profiles = []
-        for profile_id, (_, profile) in enumerate(
-            sorted(latest.values(), key=lambda item: item[1]["name"].casefold()),
-            start=1,
-        ):
+        keys = sorted(latest, key=lambda key: latest[key][1]["name"].casefold())
+        profile_ids = self._profile_ids(keys)
+        for key in keys:
+            _, profile = latest[key]
             normalized = dict(profile)
-            normalized["id"] = profile_id
+            normalized["id"] = profile_ids[key]
             normalized["linkedin_url"] = normalized.get(
                 "linkedin_url"
             ) or normalized.get("source_url")
@@ -63,6 +101,21 @@ class ScrapedProfileRepository:
 
     def get_all(self):
         return self._profiles()
+
+    def supported_filters(self):
+        profiles = self._profiles()
+        supported = [
+            name
+            for name, field in SEARCH_FILTER_FIELDS.items()
+            if name == "name"
+            or any(profile.get(field) not in (None, "", []) for profile in profiles)
+        ]
+        if any(
+            DEGREE_TAGS.intersection(profile.get("tags") or [])
+            for profile in profiles
+        ):
+            supported.append("degree")
+        return supported
 
     def get_by_id(self, profile_id):
         return next(
@@ -123,6 +176,9 @@ def create_repository(app):
     database = FounderProfileDB(app=app)
 
     class MySQLRepository:
+        def supported_filters(self):
+            return [*SEARCH_FILTER_FIELDS, "degree"]
+
         def get_all(self):
             return database.getAllFounders()
 
@@ -164,6 +220,18 @@ def search_founders():
         key: value for key, value in filters.items() if value not in (None, "", [])
     }
     return jsonify(repository.search(filters) if filters else repository.get_all())
+
+
+@app.get("/api/search/capabilities")
+def search_capabilities():
+    return jsonify(
+        {
+            "supported_filters": repository.supported_filters(),
+            "mode": (
+                "scraped" if isinstance(repository, ScrapedProfileRepository) else "mysql"
+            ),
+        }
+    )
 
 
 @app.get("/api/founders/<int:profile_id>")

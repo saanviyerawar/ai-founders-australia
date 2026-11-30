@@ -42,6 +42,7 @@ COLUMN_MAP = {
     "scaleup_companies_in": "scaleups_worked_in",
     "is_migrant": "migrant",
     "is_stealth_mode": "is_stealth",
+    "linkedin_company_follower_count": "linkedin_follower_count",
 }
 
 BOOL_FIELDS = {
@@ -113,6 +114,8 @@ def main():
         sys.exit(f"File not found: {args.xlsx_path}")
 
     df = pd.read_excel(args.xlsx_path)
+    if {"linkedin_company_follower_count", "linkedin_follower_count"}.issubset(df.columns):
+        df = df.drop(columns="linkedin_follower_count")
     df = df.rename(columns=COLUMN_MAP)
     # Convert pandas NaN -> None so is_blank/coerce see real nulls.
     df = df.astype(object).where(pd.notna(df), None)

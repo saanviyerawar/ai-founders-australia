@@ -56,6 +56,24 @@ to the searchable dataset. To repopulate automatically, use **Discover founders
 automatically** with a query such as `founder Sydney`; Selenium collects profile
 URLs from LinkedIn people search and batch-scrapes up to three new results.
 
+Profile IDs are stored in `linkedin-scraper\output\.profile_ids.sqlite3` (or
+the configured `SCRAPED_PROFILE_DIR`). Keep this database with the scraped JSON
+files when backing up or moving them so links stay stable after additions,
+renames, and server restarts.
+
+The Search page disables filters that have no structured values in the local
+dataset. Raw scrapes support name search; city, startup, demographic, degree,
+and cohort filters become available only when their structured fields or tags
+are supplied. Raw experience and education are not used to infer these details.
+
+Run the focused regression checks from the repository root:
+
+```powershell
+uv run --no-project --with-requirements .\server\requirements-demo.txt `
+  --with pandas --with openpyxl python -m unittest discover -s tests
+node --test .\client\utils\degreeTags.test.js
+```
+
 ## Hosted platform
 
 https://saanviyerawar.github.io/ai-founders-australia/
@@ -70,6 +88,14 @@ The platform separates verified **Strict Hidden**, **Emerging**, and
 **Stealth/Early** cohorts from new **Discovery Candidates**. Candidate labels
 are not presented as verified hidden-founder claims until follower, tenure,
 funding, stealth, and founder-role evidence is available.
+
+**Strict Hidden** and **Emerging** require a verified personal LinkedIn follower
+count in `linkedin_personal_follower_count`. Company followers are stored
+separately as `linkedin_company_follower_count` and never satisfy personal
+visibility thresholds. The legacy spreadsheet column `linkedin_follower_count`
+is treated as a company count; the MySQL storage column retains that legacy name
+but the API labels it explicitly as company followers. Existing records without
+personal follower evidence no longer qualify for these two cohorts.
 
 The current hosted dataset contains over 1,000 profiles and initially displays
 the full unfiltered directory. Public-headline verified **Stealth Candidates**

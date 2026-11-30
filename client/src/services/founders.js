@@ -37,6 +37,19 @@ function matches(profile, filters) {
 
 export const supportsLiveCollection = !staticMode
 
+export function getSearchCapabilities() {
+    if (staticMode) {
+        return Promise.resolve({
+            mode: 'static',
+            supported_filters: [
+                'name', 'city', 'startup', 'gender', 'migrant', 'founder_persona',
+                'curr_startup_industry', 'curr_startup_funding_stage', 'tags', 'degree',
+            ],
+        })
+    }
+    return fetchJson('/api/search/capabilities')
+}
+
 export async function searchFounders(filters) {
     if (staticMode) {
         const founders = await loadStaticFounders()
